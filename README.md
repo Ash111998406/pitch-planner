@@ -2,8 +2,6 @@
 
 A 3D concept model of a small covered football pitch with turf. It helps decide whether a pitch of a given size feels too tight or comfortable before anything is built.
 
-**Open it:** **https://ash111998406.github.io/pitch-planner/** (works on phones, tablets and computers)
-
 ## What you can do
 
 - Change the length and width, from 10 m up to a full-size 110 × 75 m. It starts at 20 × 13 m, the usual mini-pitch size, for 3 v 3.
