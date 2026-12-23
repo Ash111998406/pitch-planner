@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Covered pitch planner</title>
+<meta name="description" content="3D planner for a small covered football pitch. Change the length and width, place 1.70 m players, try a fixed or folding roof, floodlights, rain and night.">
+<meta name="theme-color" content="#0d1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pitch planner">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d7a4f'/%3E%3Crect x='10' y='16' width='44' height='32' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M32 16v32' stroke='%23fff' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='6' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* Full-screen 3D. A small bar on top holds Menu, a size chip, camera views and full screen.
+   Settings open as a drop-down: a side drawer on wide screens, a top sheet on phones. */
+:root{--bg:#dfe9e2;--panel:#fbfcfa;--fg:#14211a;--mute:#56665c;--line:#d3ddd5;--accent:#0d7a4f;--on:#fff;--warn:#a65300;--shadow:0 6px 22px rgba(10,30,20,.2);--body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;--head:'Barlow Condensed','Arial Narrow',sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1410;--panel:#141d17;--fg:#e7efe9;--mute:#97a89d;--line:#2a392f;--accent:#3fce8c;--on:#06150d;--warn:#ffb457;--shadow:0 6px 22px rgba(0,0,0,.5);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1410;--panel:#141d17;--fg:#e7efe9;--mute:#97a89d;--line:#2a392f;--accent:#3fce8c;--on:#06150d;--warn:#ffb457;--shadow:0 6px 22px rgba(0,0,0,.5);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#c:active{cursor:grabbing}
+button,select{font:500 14px/1.2 var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:40px;touch-action:manipulation}
+select{font-size:16px;padding:7px 10px}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#bar{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 10px) 0 calc(env(safe-area-inset-left,0px) + 10px);pointer-events:none}
+#bar>*{pointer-events:auto}
+.pill{display:inline-flex;align-items:center;gap:7px;height:44px;border-radius:22px;padding:0 15px;box-shadow:var(--shadow);font-weight:600;flex:none;border-color:transparent}
+.pill[aria-expanded=true]{background:var(--accent);color:var(--on)}
+.pill.sq{width:44px;padding:0;justify-content:center}
+#chip{flex:1 1 auto;min-width:0;justify-content:center;font-weight:500}
+#chipT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none}
+#chip.warn .dot{background:var(--warn)}
+svg.chev{width:16px;height:16px}
+@media (max-width:520px){#viewName,.vt{display:none}#viewBtn{padding:0 10px;gap:2px}.pill{padding:0 13px}}
+
+.drop{position:fixed;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .18s,transform .18s,visibility 0s linear .18s}
+.drop.open{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .18s}
+@media (prefers-reduced-motion:reduce){.drop,.drop.open{transition:none}}
+#panel{top:calc(env(safe-area-inset-top,0px) + 62px);left:calc(env(safe-area-inset-left,0px) + 10px);width:370px;max-height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 76px);display:flex;flex-direction:column;overflow:hidden}
+#phead{display:flex;align-items:center;gap:4px;padding:6px;border-bottom:1px solid var(--line);flex:none}
+#tabs{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs [role=tab]{border:0;background:none;color:var(--mute);font-weight:600;padding:8px 11px;flex:none;min-height:38px}
+#tabs [role=tab][aria-selected=true]{background:var(--accent);color:var(--on)}
+#closeP{border:0;background:none;width:40px;padding:0;flex:none;display:grid;place-items:center}
+@media (max-width:400px){#tabs [role=tab]{padding:8px 8px}#bar{gap:6px}.pill{padding:0 11px}#chip{font-size:13px}}
+.page{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 16px 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (max-width:640px){#panel{left:calc(env(safe-area-inset-left,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 8px);width:auto;max-height:58%}}
+#viewMenu{top:calc(env(safe-area-inset-top,0px) + 62px);right:calc(env(safe-area-inset-right,0px) + 10px);padding:6px;display:flex;flex-direction:column;min-width:200px;max-height:calc(100% - 80px);overflow-y:auto}
+#viewMenu button{border:0;background:none;text-align:left;font-weight:500;padding:10px 12px}
+#viewMenu button[aria-current=true]{background:var(--accent);color:var(--on)}
+
+h3{font:700 17px/1.15 var(--head);margin:18px 0 8px;letter-spacing:.01em}
+#verdict{font:700 24px/1.1 var(--head);margin:12px 0 2px}
+.note{color:var(--mute);font-size:13.5px;margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid3 button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 10px;text-align:left}
+.grid3 button span{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dim{display:grid;grid-template-columns:86px minmax(0,1fr) 74px;gap:10px;align-items:center;margin:10px 0}
+.dim input[type=range]{width:100%;min-width:0;accent-color:var(--accent);height:28px;margin:0}
+.dim input[type=number]{width:74px;font:500 16px var(--body);padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg)}
+label.chk{display:flex;gap:10px;align-items:center;margin:8px 0;min-height:32px;cursor:pointer}
+label.chk input{width:20px;height:20px;accent-color:var(--accent);flex:none;margin:0}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.warn{color:var(--warn);font-size:13.5px;margin:6px 0}
+#Fv{font-variant-numeric:tabular-nums;text-align:right}
+
+#wheelbox{position:fixed;z-index:4;right:calc(env(safe-area-inset-right,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:150px;padding:8px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+#wheel{width:112px;height:112px;display:block;margin:0 auto;border-radius:50%;touch-action:none;cursor:grab}
+#roofstate{font:700 18px var(--head);margin:4px 0;font-variant-numeric:tabular-nums}
+#wheelbox .row{justify-content:center;margin:0;gap:4px}
+#wheelbox button{min-height:34px;padding:5px 10px}
+@media (max-width:640px){#wheelbox{width:112px;padding:6px;right:calc(env(safe-area-inset-right,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}#wheel{width:80px;height:80px}#roofstate{font-size:15px;margin:2px 0}#wheelbox button{min-height:30px;padding:3px 8px;font-size:12px}}
+
+#toast{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:max-content;max-width:min(520px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 14px;box-shadow:var(--shadow);font-size:14px;text-align:center;pointer-events:none}
+body.has-wheel #toast{left:calc(env(safe-area-inset-left,0px) + 10px);transform:none;max-width:calc(100% - 150px);text-align:left}
+@media (min-width:641px){body.has-wheel #toast{max-width:calc(100% - 190px)}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the pitch. Drag to turn, pinch or scroll to zoom."></canvas>
+
+<header id="bar">
+ <button id="menuBtn" class="pill" aria-expanded="false" aria-controls="panel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+ <button id="chip" class="pill" aria-label="Pitch size and verdict. Opens the size settings."><span class="dot"></span><span id="chipT"></span></button>
+ <button id="viewBtn" class="pill" aria-expanded="false" aria-controls="viewMenu" aria-label="Camera view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5"/></svg><span id="viewName">Overview</span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+ <button id="fsBtn" class="pill sq" aria-label="Full screen" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</header>
+
+<nav id="viewMenu" class="drop" aria-label="Camera views"></nav>
+
+<section id="panel" class="drop" aria-label="Settings">
+ <div id="phead">
+  <div id="tabs" role="tablist">
+   <button role="tab" data-p="pitch">Pitch</button>
+   <button role="tab" data-p="players">Players</button>
+   <button role="tab" data-p="roof">Roof</button>
+   <button role="tab" data-p="inside">Inside</button>
+   <button role="tab" data-p="facts">Facts</button>
+  </div>
+  <button id="closeP" aria-label="Close the menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+ </div>
+
+ <div class="page" id="p-pitch" role="tabpanel">
+  <div id="verdict"></div>
+  <div class="note" id="why"></div>
+  <h3>Quick sizes</h3>
+  <div class="grid3" id="presets"></div>
+  <h3>Your own size, in metres</h3>
+  <div class="dim"><label for="L">Length</label><input type="range" id="L" min="10" max="110" step="0.5"><input type="number" id="Ln" min="10" max="110" step="0.5" inputmode="decimal" aria-label="Length in metres"></div>
+  <div class="dim"><label for="W">Width</label><input type="range" id="W" min="10" max="75" step="0.5"><input type="number" id="Wn" min="10" max="75" step="0.5" inputmode="decimal" aria-label="Width in metres"></div>
+  <div class="dim"><label for="R">Run-off</label><input type="range" id="R" min="1" max="6" step="0.5"><input type="number" id="Rn" min="1" max="6" step="0.5" inputmode="decimal" aria-label="Run-off in metres"></div>
+  <div class="dim"><label for="H">Roof height</label><input type="range" id="H" min="4" max="15" step="0.5"><input type="number" id="Hn" min="4" max="15" step="0.5" inputmode="decimal" aria-label="Roof edge height in metres"></div>
+  <p class="note">Run-off is the strip of turf between the lines and the net. Roof height is the height of the roof edge, which is also the top of the side nets.</p>
+  <label class="chk"><input type="checkbox" id="ghost"> Show a typical size as a yellow outline</label>
+  <p class="note">Players are always 1.70 m tall, so the people and the pitch stay true to scale at any size.</p>
+  <h3>Share or start again</h3>
+  <div class="row"><button id="share">Share this design</button><button id="resetAll">Reset everything</button></div>
+ </div>
+
+ <div class="page" id="p-players" role="tabpanel" hidden>
+  <h3>Game size</h3>
+  <div class="row" id="formats"></div>
+  <label class="chk" id="gkRow"><input type="checkbox" id="gk"> Play with goalkeepers</label>
+  <h3>Formation</h3>
+  <div class="row"><select id="formation" aria-label="Formation"></select><select id="teams" aria-label="Teams shown"><option value="2">Both teams</option><option value="1">One team</option><option value="0">Empty pitch</option></select></div>
+  <div class="note" id="frec"></div>
+  <div class="row"><button id="add">Add a player</button><button id="del" disabled>Remove selected</button><button id="reset">Reset positions</button></div>
+  <p class="note">Drag a player to move them. Tap one, then choose Player eye under the camera button to see the pitch from their height.</p>
+ </div>
+
+ <div class="page" id="p-roof" role="tabpanel" hidden>
+  <h3>Roof type</h3>
+  <div class="row" id="types"></div>
+  <div class="note" id="roofnote"></div>
+  <label class="chk"><input type="checkbox" id="cnet"> Top net under the roof to keep balls in</label>
+  <label class="chk"><input type="checkbox" id="xray"> See-through roof</label>
+  <h3>Weather and time</h3>
+  <div class="row" id="weather"></div>
+  <label class="chk"><input type="checkbox" id="lamps"> Floodlights on</label>
+  <p class="note">The floodlights hang under the roof edge, outside the net, so a ball cannot reach them. They work in the rain and at night with the roof closed.</p>
+ </div>
+
+ <div class="page" id="p-inside" role="tabpanel" hidden>
+  <h3>Look inside</h3>
+  <label class="chk"><input type="checkbox" id="drain"> Drainage under the turf</label>
+  <label class="chk"><input type="checkbox" id="rooms"> Inside the changing rooms and toilets</label>
+  <svg viewBox="0 0 300 132" role="img" aria-label="Cross-section of the ground layers" style="width:100%;font:11px var(--body);fill:var(--fg)">
+   <rect x="0" y="6" width="120" height="14" fill="#2f7d32"/><rect x="0" y="20" width="120" height="12" fill="#b9a583"/><rect x="0" y="32" width="120" height="58" fill="#8d9296"/><path d="M0 90H120" stroke="#e8e8e8" stroke-width="2" stroke-dasharray="4 3"/><rect x="0" y="91" width="120" height="36" fill="#8a6038"/><circle cx="60" cy="103" r="10" fill="#222" stroke="#8d9296" stroke-width="6"/>
+   <text x="128" y="16">3G turf with infill, 40–60 mm</text><text x="128" y="30">Fine stone, levelled, 40 mm</text><text x="128" y="62">Crushed stone base, 250 mm</text><text x="128" y="93">Filter fabric</text><text x="128" y="110">Perforated pipe in trench</text>
+  </svg>
+  <h3>Ball strike test</h3>
+  <p class="note">Kick a ball at the equipment and see what stops it.</p>
+  <div class="row"><button id="shotL">At a floodlight</button><button id="shotC">At a camera</button><button id="shotG">At the goal</button></div>
+ </div>
+
+ <div class="page" id="p-facts" role="tabpanel" hidden>
+  <h3>Sizes and quantities</h3>
+  <dl id="stats"></dl>
+  <div id="warns"></div>
+  <h3>Rough budget</h3>
+  <dl id="cost"></dl>
+  <div class="dim"><label for="F">Local prices</label><input type="range" id="F" min="0.5" max="1.5" step="0.05"><span id="Fv"></span></div>
+  <p class="note">Turf and fencing rates are published UK guide prices, and the fixed roof rate is worked out from a UK canopy price. The folding roof, lights, top net, rooms and fees are rough allowances. Converted at 42.3 NT$ to £1. Land and tax are not included. Get three local quotes before deciding.</p>
+  <p class="note">A concept model for deciding, not a construction drawing. A structural engineer must design the frame, foundations and roof for local wind, including typhoons, and you should check which permits a roofed structure needs.</p>
+ </div>
+</section>
+
+<div id="wheelbox" hidden>
+ <canvas id="wheel" width="256" height="256" tabindex="0" role="slider" aria-label="Roof wheel. Spin it to open or close the roof." aria-valuemin="0" aria-valuemax="100"></canvas>
+ <div id="roofstate"></div>
+ <div class="row"><button id="ropen">Open</button><button id="rclose">Close</button></div>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const nice=v=>String(Math.round(v*10)/10);
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+let toastT;
+function toast(m,ms){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},ms||6000)}
+if(!window.THREE){toast('The 3D library did not load. Check the internet connection and reload the page.',1e9);return}
+
+const COARSE=matchMedia('(pointer:coarse)').matches;
+const LOW=COARSE||Math.min(screen.width,screen.height)<700;
+const REDUCE=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const KEY='pitch-planner-v3';
+
+/* game formats: typical size, goal [width, height], box [width, depth], penalty spot distance, centre circle radius, keepers by default */
+const FMT={
+ 3:{l:20,w:13,goal:[3,2],area:[6,3],spot:0,circle:2,keep:false},
+ 4:{l:25,w:16,goal:[3,2],area:[7,3.5],spot:0,circle:2.5,keep:false},
+ 5:{l:30,w:20,goal:[3.66,1.83],area:[9,6],spot:6,circle:4,keep:true},
+ 7:{l:55,w:37,goal:[3.66,1.83],area:[13,8],spot:8,circle:6,keep:true},
+ 9:{l:73,w:46,goal:[4.88,2.13],area:[26,11],spot:9,circle:7,keep:true},
+ 11:{l:100,w:64,goal:[7.32,2.44],area:[40.3,16.5],spot:11,circle:9.15,keep:true}
+};
+/* formations by number of outfield players. REC picks one for [long and narrow, balanced, near square] */
+const FORMS={2:{'1-1':[1,1],'2 side by side':[2]},3:{'1-2':[1,2],'2-1':[2,1],'1-1-1':[1,1,1]},4:{'1-2-1':[1,2,1],'2-2':[2,2],'2-1-1':[2,1,1]},5:{'2-1-2':[2,1,2],'1-2-2':[1,2,2],'2-2-1':[2,2,1]},
+ 6:{'2-3-1':[2,3,1],'3-2-1':[3,2,1],'2-1-2-1':[2,1,2,1]},8:{'3-3-2':[3,3,2],'3-2-3':[3,2,3],'3-4-1':[3,4,1]},10:{'4-4-2':[4,4,2],'4-3-3':[4,3,3],'3-5-2':[3,5,2],'4-2-3-1':[4,2,3,1]}};
+const REC={2:['1-1','1-1','2 side by side'],3:['1-1-1','1-2','2-1'],4:['1-2-1','1-2-1','2-2'],5:['1-2-2','2-1-2','2-2-1'],6:['2-1-2-1','2-3-1','2-3-1'],8:['3-2-3','3-3-2','3-4-1'],10:['3-5-2','4-4-2','4-3-3']};
+
+/* state: defaults, then this browser's last design, then a shared link */
+const DEF={type:'fixed',L:20,W:13,H:6,R:2,n:3,autoN:true,form:'',gk:false,teams:2,open:0,weather:'sunny',lamps:false,cnet:true,xray:true,ghost:false,drain:false,rooms:false,F:1};
+const RANGE={L:[10,110],W:[10,75],H:[4,15],R:[1,6],F:[0.5,1.5],open:[0,1]};
+const S=Object.assign({},DEF);
+function load(src){
+ for(const k in DEF){if(!has(src,k))continue;let v=src[k];
+  if(typeof DEF[k]==='number'){v=parseFloat(v);if(!isFinite(v))continue;if(RANGE[k])v=clamp(v,RANGE[k][0],RANGE[k][1])}
+  else if(typeof DEF[k]==='boolean')v=v===true||v==='1'||v==='true';
+  else v=String(v);
+  S[k]=v}
+ if(!has(FMT,S.n))S.n=DEF.n;
+ if(!['fixed','fold','open'].includes(S.type))S.type=DEF.type;
+ if(!['sunny','hot','rain','night'].includes(S.weather))S.weather=DEF.weather;
+ if(![0,1,2].includes(S.teams))S.teams=DEF.teams;
+ if(S.n>5)S.gk=true;
+ if(S.type==='open')S.open=1;
+}
+try{load(JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const SHARE=['L','W','H','R','n','autoN','gk','form','teams','type'];
+if(location.hash.length>1){try{const q=new URLSearchParams(location.hash.slice(1)),o={};SHARE.forEach(k=>{if(q.has(k))o[k]=q.get(k)});load(o);history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250)}
+
+/* draw only while something moves, to save phone batteries */
+let awake=2;const wake=s=>{awake=Math.max(awake,s||1)};
+['pointerdown','pointermove','pointerup','wheel','keydown','input','change','click'].forEach(ev=>addEventListener(ev,()=>wake(),{capture:true,passive:true}));
+
+/* renderer and scene */
+const canvas=$('c');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true})}catch(e){toast('This device could not start 3D graphics (WebGL). Try another browser.',1e9);return}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,LOW?1.5:2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=LOW?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('The 3D view stopped to save memory. Reload the page to bring it back.',1e9)});
+const scene=new THREE.Scene();
+const pipeM=new THREE.MeshBasicMaterial({color:0xffb020});
+let flow=0,hideRoof=false;
+const water=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(2700),3)),new THREE.PointsMaterial({color:0x35a7ff,size:0.35,depthTest:false}));water.frustumCulled=false;water.visible=false;scene.add(water);
+const cam=new THREE.PerspectiveCamera(45,1,0.3,2000);
+const hemi=new THREE.HemisphereLight(0xdfefff,0x35502f,0.6);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d8,0.9);sun.castShadow=true;sun.shadow.mapSize.set(LOW?1024:2048,LOW?1024:2048);sun.shadow.bias=-0.0008;scene.add(sun);
+const floods=[];for(let i=0;i<6;i++){const p=new THREE.PointLight(0xeaf3ff,0,0,2);floods.push(p);scene.add(p)}
+
+const mat=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));
+const steel=mat(0x9aa6ad),dark=mat(0x2a3238),pad=mat(0x1f5fae),white=mat(0xf4f6f4),red=mat(0xc62f2f),green=mat(0x1d8a4c),boardM=mat(0x23443a),concrete=mat(0x6f7773),wallM=mat(0xd9ded8);
+const lampFace=new THREE.MeshBasicMaterial({color:0x9fa8ad});
+const netMat=new THREE.LineBasicMaterial({color:0x1b2226,transparent:true,opacity:0.33});
+const cnetMat=new THREE.LineBasicMaterial({color:0xdfe6e2,transparent:true,opacity:0.2});
+const fabric=mat(0xf0f4f7,{side:THREE.DoubleSide,transparent:true,opacity:0.5});
+
+let world=new THREE.Group();scene.add(world);
+const shared=new Set([pipeM,steel,dark,pad,white,red,green,boardM,concrete,wallM,lampFace,netMat,cnetMat,fabric]);
+function dispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();const m=o.material;if(m&&!shared.has(m)){if(m.map)m.map.dispose();m.dispose()}})}
+function box(w,h,d,m,x,y,z,parent,shadow){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);if(shadow)b.castShadow=true;(parent||world).add(b);return b}
+function beam(a,b,r,m,parent){const d=new THREE.Vector3().subVectors(b,a),c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),6),m);c.position.copy(a).addScaledVector(d,0.5);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());(parent||world).add(c);return c}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function lines(pts,m,parent){const g=new THREE.BufferGeometry().setFromPoints(pts);const l=new THREE.LineSegments(g,m);(parent||world).add(l);return l}
+function textPlane(text,h,bg,fg){const c=document.createElement('canvas'),x=c.getContext('2d');x.font='bold 64px sans-serif';c.width=Math.ceil(x.measureText(text).width)+40;c.height=96;x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);x.fillStyle=fg;x.font='bold 64px sans-serif';x.textBaseline='middle';x.textAlign='center';x.fillText(text,c.width/2,50);return{tex:new THREE.CanvasTexture(c),w:h*c.width/c.height,h}}
+function label(text,h,x,y,z){const t=textPlane(text,h,'rgba(10,25,18,.85)','#fff');const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t.tex,depthTest:false}));s.scale.set(t.w,t.h,1);s.position.set(x,y,z);s.renderOrder=9;world.add(s);return s}
+
+function turfTexture(){
+ const L=S.L,W=S.W,F=FMT[S.n],k=Math.min(2048/L,2048/W,LOW?40:64),c=document.createElement('canvas');
+ c.width=Math.round(L*k);c.height=Math.round(W*k);
+ const x=c.getContext('2d'),stripes=Math.max(6,Math.round(L/4)),sw=c.width/stripes;
+ for(let i=0;i<stripes;i++){x.fillStyle=i%2?'#2f7d32':'#38903a';x.fillRect(i*sw,0,sw+1,c.height)}
+ const blades=Math.min(40000,c.width*c.height/30);
+ ['rgba(190,235,120,.16)','rgba(0,30,0,.18)'].forEach(col=>{x.fillStyle=col;for(let i=0;i<blades/2;i++)x.fillRect(Math.random()*c.width,Math.random()*c.height,1,3)});
+ const m=Math.max(2,(S.n<=4?0.07:0.1)*k),h=m/2,cx=c.width/2,cy=c.height/2;
+ x.lineWidth=m;x.strokeStyle=x.fillStyle='#fff';
+ x.strokeRect(h,h,c.width-m,c.height-m);
+ x.beginPath();x.moveTo(cx,0);x.lineTo(cx,c.height);x.stroke();
+ const circ=Math.min(F.circle,W*0.18,L*0.14)*k;
+ x.beginPath();x.arc(cx,cy,circ,0,7);x.stroke();x.beginPath();x.arc(cx,cy,m*1.6,0,7);x.fill();
+ const aw=Math.min(F.area[0],W*0.75)*k,ad=Math.min(F.area[1],L*0.22)*k,sp=Math.min(F.spot,L*0.17)*k;
+ [0,1].forEach(e=>{const sx=e?c.width-h:h,dir=e?-1:1;
+  x.strokeRect(Math.min(sx,sx+dir*ad),cy-aw/2,ad,aw);
+  if(S.n>=9){const gw=Math.min(F.goal[0]+11,W*.4)*k,gd=ad/3;x.strokeRect(Math.min(sx,sx+dir*gd),cy-gw/2,gd,gw)}
+  if(sp>0){x.beginPath();x.arc(sx+dir*sp,cy,m*1.4,0,7);x.fill()}});
+ const ca=(S.n<=4?0.5:1)*k;
+ [[h,h,0],[c.width-h,h,Math.PI/2],[c.width-h,c.height-h,Math.PI],[h,c.height-h,Math.PI*1.5]].forEach(a=>{x.beginPath();x.arc(a[0],a[1],ca,a[2],a[2]+Math.PI/2);x.stroke()});
+ const t=new THREE.CanvasTexture(c);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+}
+
+/* structure */
+let G={},lampPos=[],camPos=[];
+const roofY=z=>S.H+G.rise*(1-Math.min(1,Math.abs(z)/G.CZ));
+/* LED floodlights for about 200 lux: 200 W units on small pitches, 500 W on big ones, about 140 lm/W, 36% of the light usable */
+function lampSpec(){const A=S.L*S.W,w=A<900?200:500,n=Math.max(4,Math.ceil(200*A/(w*140*0.36)/2)*2);return{n,w}}
+
+function build(){
+ dispose(world);scene.remove(world);world=new THREE.Group();scene.add(world);
+ const L=S.L,W=S.W,H=S.H,R=S.R,F=FMT[S.n],roofed=S.type!=='open',fold=S.type==='fold',small=L*W<500;
+ const roofG=new THREE.Group();world.add(roofG);
+ const HX=L/2+R,HZ=W/2+R,CZ=HZ+0.9,rise=Math.max(1,HZ*2*0.11);
+ /* folded length needed to park the fabric beyond the far goal end */
+ const PL=fold?Math.max(3,2*HX*0.13):0,cloth=2*HX+PL,N=Math.ceil(cloth/2.2);
+ G={HX,HZ,CZ,rise,netY:H-0.15,roofG,PL,cloth,N,pipes:[],lead:HX};lampPos=[];camPos=[];
+
+ const groundM=mat(0x87917f),runM=mat(0x2c6230),turfM=mat(0xffffff,{map:turfTexture()});
+ if(S.drain){[groundM,runM,turfM].forEach(m=>{m.transparent=true;m.opacity=0.16;m.depthWrite=false})}
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(HX*2+80,HZ*2+80),groundM);ground.rotation.x=-Math.PI/2;ground.position.y=-0.06;ground.receiveShadow=true;world.add(ground);
+ /* subdivided so the floodlights light the turf evenly */
+ const gx1=clamp(Math.round(L/1.5),8,64),gz1=clamp(Math.round(W/1.5),6,48);
+ const run=new THREE.Mesh(new THREE.PlaneGeometry(HX*2,HZ*2,gx1,gz1),runM);run.rotation.x=-Math.PI/2;run.position.y=-0.02;run.receiveShadow=true;world.add(run);
+ const turf=new THREE.Mesh(new THREE.PlaneGeometry(L,W,gx1,gz1),turfM);turf.rotation.x=-Math.PI/2;turf.receiveShadow=true;world.add(turf);
+ [[0,HZ+0.35,HX*2+0.8,0.3],[0,-HZ-0.35,HX*2+0.8,0.3],[HX+0.35,0,0.3,HZ*2+0.4],[-HX-0.35,0,0.3,HZ*2+0.4]].forEach(d=>box(d[2],0.04,d[3],dark,d[0],0,d[1]));
+
+ /* drainage: herringbone laterals into a centre collector, then to a rain tank */
+ const tank=V(HX+3.5,-0.6,-CZ);
+ const pipe=(pts,r)=>{for(let i=1;i<pts.length;i++)beam(pts[i-1],pts[i],r,S.drain?pipeM:dark);G.pipes.push(pts)};
+ if(S.drain){
+  for(let x=-HX+4;x<HX;x+=5)[-1,1].forEach(s=>pipe([V(Math.max(-HX,x-3),-0.35,s*(HZ-0.3)),V(x,-0.45,0)],0.09));
+  pipe([V(-HX,-0.45,0),V(HX,-0.55,0),V(HX+1.5,-0.6,0),V(HX+1.5,-0.6,-CZ),tank],0.18);
+  [-1,1].forEach(s=>pipe([V(-HX,-0.1,s*(HZ+0.35)),V(HX+1.5,-0.3,s*(HZ+0.35)),tank],0.07));
+  label('Rain tank and overflow',Math.max(0.8,L/40),tank.x,2.4,tank.z);
+ }
+ const tk=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,1.8,20),mat(0x3d6f8f));tk.position.set(tank.x,0.9,tank.z);tk.castShadow=true;world.add(tk);
+
+ /* goals */
+ const gw=F.goal[0],gh=F.goal[1],gwf=Math.min(gw,W*0.4),depth=Math.min(1.5,R*0.9);
+ [-1,1].forEach(s=>{const x=s*L/2,bx=x+s*depth,z=gwf/2;
+  [-z,z].forEach(q=>{beam(V(x,0,q),V(x,gh,q),0.07,white);beam(V(x,gh,q),V(bx,gh*0.8,q),0.03,white);beam(V(bx,gh*0.8,q),V(bx,0,q),0.03,white)});
+  beam(V(x,gh,-z),V(x,gh,z),0.07,white);
+  const p=[];for(let q=-z;q<=z+0.01;q+=0.3){p.push(V(x,gh,q),V(bx,gh*0.8,q),V(bx,gh*0.8,q),V(bx,0,q))}
+  for(let y=0;y<=gh*0.8;y+=0.3)p.push(V(bx,y,-z),V(bx,y,z));
+  lines(p,cnetMat)});
+
+ /* cage: boards, thin net posts and net. The gate is on the changing room side */
+ const gate=2.4,gx=Math.min(HX*0.4,7);
+ [-1,1].forEach(s=>{
+  if(s>0)box(HX*2,1.2,0.12,boardM,0,0.6,s*HZ,null,true);
+  else{box(gx-gate/2+HX,1.2,0.12,boardM,(-HX+gx-gate/2)/2,0.6,-HZ,null,true);box(HX-gx-gate/2,1.2,0.12,boardM,(HX+gx+gate/2)/2,0.6,-HZ,null,true);
+   [gx-gate/2,gx+gate/2].forEach(x=>beam(V(x,0,-HZ),V(x,2.4,-HZ),0.07,pad));beam(V(gx-gate/2,2.4,-HZ),V(gx+gate/2,2.4,-HZ),0.07,pad)}
+  box(0.12,1.2,HZ*2,boardM,s*HX,0.6,0,null,true);
+ });
+ const step=0.5,np=[];
+ [-1,1].forEach(s=>{
+  for(let x=-HX;x<=HX;x+=step){const y0=s<0&&Math.abs(x-gx)<gate/2?2.4:1.2;np.push(V(x,y0,s*HZ),V(x,H,s*HZ))}
+  for(let z=-HZ;z<=HZ;z+=step)np.push(V(s*HX,1.2,z),V(s*HX,H,z));
+  for(let y=1.7;y<=H;y+=step){if(s<0){np.push(V(-HX,y,-HZ),V(y<2.4?gx-gate/2:HX,y,-HZ));if(y<2.4)np.push(V(gx+gate/2,y,-HZ),V(HX,y,-HZ))}else np.push(V(-HX,y,HZ),V(HX,y,HZ));np.push(V(s*HX,y,-HZ),V(s*HX,y,HZ))}
+  const posts=Math.ceil(HX*2/5);for(let i=0;i<=posts;i++){const x=-HX+i*HX*2/posts;beam(V(x,0,s*(HZ+0.05)),V(x,H,s*(HZ+0.05)),0.05,dark)}
+  const ep=Math.ceil(HZ*2/5);for(let i=1;i<ep;i++){const z=-HZ+i*HZ*2/ep;beam(V(s*(HX+0.05),0,z),V(s*(HX+0.05),H,z),0.05,dark)}
+ });
+ lines(np,netMat);
+ const cp=[],cs=Math.max(0.8,Math.min(L,W)/30);
+ for(let x=-HX;x<=HX;x+=cs)cp.push(V(x,G.netY,-HZ),V(x,G.netY,HZ));
+ for(let z=-HZ;z<=HZ;z+=cs)cp.push(V(-HX,G.netY,z),V(HX,G.netY,z));
+ G.cnet=lines(cp,cnetMat,roofG);G.cnet.visible=S.cnet;
+
+ /* main columns stand outside the net, so balls never reach them or what they carry */
+ const bays=Math.max(2,Math.ceil(HX*2/6)),bl=HX*2/bays,xs=[];
+ for(let i=0;i<=bays;i++)xs.push(-HX+i*bl);
+ if(fold)xs.unshift(-HX-PL);
+ xs.forEach(x=>{
+  [-1,1].forEach(s=>{beam(V(x,0,s*CZ),V(x,H,s*CZ),Math.min(.25,0.09+HZ*0.004),steel).castShadow=true;box(0.8,0.25,0.8,concrete,x,0.12,s*CZ)});
+  if(roofed){
+   const n=8;
+   [-1,1].forEach(s=>{const eave=V(x,H,s*CZ),ridge=V(x,H+rise,0);beam(eave,ridge,0.09,steel,roofG);
+    for(let j=1;j<n;j++){const t=j/n,a=V(x,H+rise*t,s*CZ*(1-t)),b=V(x,H,s*CZ*(1-t));beam(b,a,0.035,steel,roofG);beam(b,V(x,H+rise*(j-1)/n,s*CZ*(1-(j-1)/n)),0.035,steel,roofG)}});
+   beam(V(x,H,-CZ),V(x,H,CZ),0.06,steel,roofG);
+  }
+ });
+ const x0=xs[0];
+ [-1,1].forEach(s=>{
+  beam(V(x0,H,s*CZ),V(HX,H,s*CZ),0.1,steel);
+  if(roofed){box(HX-x0,0.18,0.3,dark,(HX+x0)/2,H,s*(CZ+0.3));
+   [x0,HX].forEach(x=>beam(V(x,H,s*(CZ+0.3)),V(x,0,s*(CZ+0.3)),0.07,dark));
+   /* wind bracing in the end bays */
+   beam(V(HX,0,s*CZ),V(HX-bl,H,s*CZ),0.03,steel);beam(V(HX-bl,0,s*CZ),V(HX,H,s*CZ),0.03,steel)}
+ });
+
+ /* floodlights on the eave beam, outside and below the top of the net */
+ const ls=lampSpec(),perRow=ls.n/2,fs=ls.w>300?1:0.75;
+ [-1,1].forEach(s=>{for(let i=0;i<perRow;i++){
+  const x=-L/2+(i+0.5)*L/perRow,z=s*(HZ+0.75),y=H-0.45;
+  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.x=s*0.75;world.add(g);
+  box(0.7*fs,0.16,0.45*fs,dark,0,0,0,g);box(0.6*fs,0.04,0.36*fs,lampFace,0,-0.1,0,g);
+  beam(V(x,y,z),V(x,H,s*CZ),0.04,steel);lampPos.push(V(x,y,z));
+ }});
+ floods.forEach((q,i)=>{const col=i%3,s=i<3?-1:1;q.position.set((col-1)*L*0.33,H-1,s*HZ*0.55);q.distance=Math.max(L,W)*1.1+4});
+
+ /* cameras on the columns, looking through the net */
+ [[-HX,-1],[HX,-1],[HX,1],[-HX,1]].forEach(p=>{
+  const g=new THREE.Group();g.position.set(p[0],Math.min(H-1.2,5),p[1]*(HZ+0.65));world.add(g);g.lookAt(0,0,0);
+  box(0.26,0.22,0.42,white,0,0,0,g);box(0.13,0.13,0.08,dark,0,0,0.24,g);camPos.push(g.position.clone());
+ });
+
+ /* roof fabric on fixed rails; the folding roof gathers it under a hood with a hand wheel */
+ G.fab=null;G.wheel3=null;
+ if(roofed){
+  [-1,-0.5,0,0.5,1].forEach(k=>beam(V(x0,roofY(k*CZ)+0.16,k*CZ),V(HX,roofY(k*CZ)+0.16,k*CZ),0.05,dark,roofG));
+  const M=fold?N*2+1:2,pos=new Float32Array(M*3*3),idx=[];
+  for(let i=0;i<M-1;i++)for(let j=0;j<2;j++){const a=i*3+j,b=a+3;idx.push(a,b,a+1,b,b+1,a+1)}
+  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(pos,3));fg.setIndex(idx);
+  const m=new THREE.Mesh(fg,fabric);m.castShadow=true;m.frustumCulled=false;roofG.add(m);
+  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(new Float32Array((fold?N+1:2)*4*3),3));
+  const ribs=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0x1f5fae}));ribs.frustumCulled=false;roofG.add(ribs);
+  G.fab={m,ribs,M};
+ }
+ if(fold){
+  const hy=2.0,hm=mat(0x5d6b73,{side:THREE.DoubleSide,transparent:true,opacity:S.xray?0.6:1});
+  [-1,1].forEach(s=>{const len=Math.hypot(CZ,rise),sheet=new THREE.Mesh(new THREE.PlaneGeometry(PL+0.8,len),hm);
+   sheet.rotation.x=-Math.PI/2+s*Math.atan2(rise,CZ);sheet.position.set(-HX-PL/2,H+rise/2+hy,s*CZ/2);sheet.castShadow=true;roofG.add(sheet);
+   [-HX-PL,-HX].forEach(x=>{beam(V(x,H,s*CZ),V(x,H+hy,s*CZ),0.07,steel,roofG);beam(V(x,H+hy,s*CZ),V(x,H+hy+rise,0),0.06,steel,roofG)})});
+  label('Fabric parks here',Math.max(0.7,L/45),-HX-PL/2,H+rise+hy+1,0);
+  const wg=new THREE.Group();wg.position.set(-HX-PL,1.2,CZ+0.45);world.add(wg);
+  wg.add(new THREE.Mesh(new THREE.TorusGeometry(0.55,0.06,8,28),red));
+  for(let i=0;i<3;i++){const sp=box(1.1,0.06,0.06,steel,0,0,0,wg);sp.rotation.z=i*Math.PI/3}
+  G.wheel3=wg;beam(V(-HX-PL,1.2,CZ+0.4),V(-HX-PL,H,CZ),0.02,dark);
+  box(0.5,0.6,0.35,concrete,-HX-PL,0.5,CZ+0.3);label('Winch and motor',Math.max(0.6,L/50),-HX-PL,2.6,CZ+0.6);
+ }
+
+ /* changing rooms, toilets and reception: prefab units behind the pitch, fewer for a small pitch */
+ const bz=-(CZ+4.5),units=small?[['Changing room',4.5,0],['Toilets',3.4,1],['Desk and first aid',3.2,2]]:[['Changing A',6,0],['Changing B',6,0],['Toilets',4.5,1],['Desk and first aid',4,2]];
+ const total=units.reduce((a,u)=>a+u[1]+0.3,-0.3);let ux=-total/2;
+ box(total+3,0.05,2.4,concrete,0,0,-(CZ+1.7));
+ box(2.4,0.05,CZ+1.7-HZ,concrete,gx,0.01,-(HZ+CZ+1.7)/2);
+ units.forEach((u,i)=>{
+  const w=u[1],cx=ux+w/2,d=3.2,h=2.6;ux+=w+0.3;
+  box(w,0.15,d,concrete,cx,0.08,bz);
+  box(w,h,0.1,wallM,cx,h/2+0.15,bz-d/2,null,true);
+  [-w/2,w/2].forEach(q=>box(0.1,h,d,wallM,cx+q,h/2+0.15,bz));
+  if(!S.rooms){box(w,h,0.1,wallM,cx,h/2+0.15,bz+d/2,null,true);box(w+0.2,0.15,d+0.2,dark,cx,h+0.22,bz,null,true);
+   box(0.95,2.1,0.06,pad,cx-w/4,1.2,bz+d/2+0.07);box(Math.min(1.2,w*0.3),0.6,0.04,dark,cx+w/5,1.9,bz+d/2+0.07)}
+  else if(u[2]===0){
+   box(w*0.62,0.08,0.45,boardM,cx-w*0.17,0.6,bz-d/2+0.35);box(0.45,0.08,d*0.7,boardM,cx-w/2+0.35,0.6,bz);
+   box(0.08,2,d*0.6,white,cx+w*0.2,1.15,bz-0.5);
+   [-0.8,0.2].forEach(q=>{box(0.9,0.05,0.9,steel,cx+w*0.35,0.18,bz+q);beam(V(cx+w/2-0.15,2.1,bz+q),V(cx+w/2-0.45,2.1,bz+q),0.05,dark)})}
+  else if(u[2]===1){
+   const cnt=w>=4.5?3:2,qs=[];for(let k=0;k<cnt;k++)qs.push((k-(cnt-1)/2)*1.4);
+   qs.forEach((q,k)=>{box(0.42,0.42,0.6,white,cx+q,0.36,bz-d/2+0.45);box(0.42,0.5,0.18,white,cx+q,0.75,bz-d/2+0.15);if(k<cnt-1)box(0.07,1.9,1.5,pad,cx+q+0.7,1.1,bz-d/2+0.75)});
+   [-0.9,0.2].forEach(q=>box(0.5,0.15,0.4,white,cx+q*w/4.5,0.95,bz+d/2-0.25))}
+  else{box(w*0.7,1,0.6,boardM,cx,0.65,bz+d/2-0.5);box(0.7,0.5,0.25,green,cx-w/4,1.5,bz-d/2+0.2);box(Math.min(1.8,w*0.5),0.2,0.7,pad,cx+w/6,0.55,bz-d/2+0.5)}
+  label(u[0],Math.max(0.55,Math.min(0.9,L/40)),cx,h+1.1+(i%2)*0.8,bz);
+ });
+ box(0.8,1.4,0.5,mat(0x8a949a),total/2+1,0.7,bz);
+ [gx-3,gx+3].forEach(x=>{box(2.6,0.1,0.45,white,x,0.5,-(HZ+1.6),null,true)});
+
+ /* water point, extinguisher, scoreboard, wind and rain sensor */
+ beam(V(gx+2,0,-CZ-0.5),V(gx+2,1,-CZ-0.5),0.09,pad);beam(V(gx-2,0.3,-CZ-0.3),V(gx-2,1,-CZ-0.3),0.15,red);
+ const sb=textPlane('HOME 0 : 0 AWAY',Math.min(1.1,HZ/8),'#08110c','#ffd23f');
+ const sbm=new THREE.Mesh(new THREE.PlaneGeometry(sb.w,sb.h),new THREE.MeshBasicMaterial({map:sb.tex,side:THREE.DoubleSide}));sbm.position.set(HX+0.4,Math.min(4,H-1.5),0);sbm.rotation.y=-Math.PI/2;world.add(sbm);
+ beam(V(HX,H,CZ),V(HX,H+2.2,CZ),0.05,steel);box(0.4,0.25,0.4,white,HX,H+2.2,CZ);
+
+ /* dimensions and typical-size outline */
+ const th=Math.max(1,Math.max(L,W)/32);
+ lines([V(-L/2,0.3,HZ+4.5),V(L/2,0.3,HZ+4.5),V(HX+4.5,0.3,-W/2),V(HX+4.5,0.3,W/2)],new THREE.LineBasicMaterial({color:0xffffff}));
+ label(nice(L)+' m long',th,0,th,HZ+4.5);label(nice(W)+' m wide',th,HX+4.5,th,0);
+ if(S.ghost){const a=F.l/2,b=F.w/2,y=0.12;lines([V(-a,y,-b),V(a,y,-b),V(a,y,-b),V(a,y,b),V(a,y,b),V(-a,y,b),V(-a,y,b),V(-a,y,-b)],new THREE.LineBasicMaterial({color:0xffe000,depthTest:false})).renderOrder=8;label('Typical '+F.l+' × '+F.w,th*.8,-a*0.6,th*0.6,-b)}
+
+ const d=Math.max(HX,HZ)*1.5+6;sun.position.set(d*0.5,d*1.3+H,d*0.35);const sc=sun.shadow.camera;sc.left=sc.bottom=-d;sc.right=sc.top=d;sc.near=1;sc.far=d*4+40;sc.updateProjectionMatrix();
+ applyRoof();applyWeather();placeAll();wake();
+}
+
+/* players: every one is 1.70 m tall, whatever the pitch size */
+const players=new THREE.Group();scene.add(players);
+let list=[],selected=null,adding=false;
+const skin=mat(0xc98e68),shorts=mat(0x1b2126),boot=mat(0x0c0c0c),kits=[mat(0xe0402f),mat(0x2563d8),mat(0xffd21f),mat(0x8b3fd1)];
+const PG={leg:new THREE.CylinderGeometry(0.07,0.055,0.8,8),sock:new THREE.CylinderGeometry(0.065,0.06,0.4,8),boot:new THREE.BoxGeometry(0.26,0.09,0.12),thigh:new THREE.CylinderGeometry(0.095,0.085,0.3,8),
+ torso:new THREE.BoxGeometry(0.24,0.56,0.42),arm:new THREE.CylinderGeometry(0.05,0.04,0.62,8),sleeve:new THREE.CylinderGeometry(0.065,0.06,0.2,8),head:new THREE.SphereGeometry(0.12,16,12),hair:new THREE.SphereGeometry(0.125,16,8,0,6.3,0,1.3)};
+const ring=new THREE.Mesh(new THREE.RingGeometry(0.6,0.85,32),new THREE.MeshBasicMaterial({color:0xffe000,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+const tagT=textPlane('1.70 m',0.3,'rgba(10,25,18,.85)','#fff'),tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tagT.tex,depthTest:false}));tag.scale.set(tagT.w,tagT.h,1);tag.renderOrder=10;tag.visible=false;scene.add(tag);
+function figure(kit){
+ const g=new THREE.Group();
+ const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};
+ [-0.11,0.11].forEach(z=>{add(PG.leg,skin,0,0.46,z);add(PG.sock,kit,0,0.26,z);add(PG.boot,boot,0.05,0.045,z);add(PG.thigh,shorts,0,0.76,z)});
+ add(PG.torso,kit,0,1.18,0);
+ [-1,1].forEach(s=>{add(PG.arm,skin,0,1.12,s*0.29).rotation.x=-s*0.12;add(PG.sleeve,kit,0,1.34,s*0.26).rotation.x=-s*0.12});
+ add(PG.head,skin,0,1.58,0);add(PG.hair,shorts,0,1.595,0);
+ return g;
+}
+function addPlayer(fx,fz,team,gk){const p=figure(kits[gk?2+team:team]);p.userData={fx,fz,team};p.rotation.y=team?Math.PI:0;players.add(p);list.push(p);return p}
+function placeAll(){
+ list.forEach(p=>{const u=p.userData;p.position.set(u.fx*S.L,0,u.fz*S.W)});
+ ring.visible=tag.visible=!!selected;
+ if(selected){ring.position.set(selected.position.x,0.04,selected.position.z);tag.position.set(selected.position.x,2.05,selected.position.z)}
+ wake();
+}
+function select(p){selected=p;$('del').disabled=!p;placeAll()}
+const outfield=()=>S.n-(S.gk?1:0);
+function recommended(){const r=S.L/S.W,o=outfield(),names=Object.keys(FORMS[o]),i=r>1.65?0:r<1.3?2:1,n=REC[o][i];
+ return{name:names.includes(n)?n:names[0],why:i===0?'long and narrow, so keep players central and linked front to back':i===2?'close to square, so use the width':'a balanced shape'}}
+function formation(){
+ list.forEach(p=>players.remove(p));list=[];select(null);
+ const FS=FORMS[outfield()],rec=recommended(),name=has(FS,S.form)?S.form:rec.name,rows=FS[name];
+ for(let t=0;t<S.teams;t++){const d=t?-1:1;
+  if(S.gk)addPlayer(-0.47*d,0,t,true);
+  rows.forEach((c,i)=>{const fx=rows.length>1?-0.36+i*0.30/(rows.length-1)+(S.teams===1?i*0.14:0):-0.2;
+   for(let j=0;j<c;j++){const fz=c===1?0:(j/(c-1)-0.5)*(c===2?0.44:0.72);addPlayer(fx*d,fz*d,t,false)}})}
+ const sel=$('formation');sel.innerHTML=Object.keys(FS).map(k=>'<option value="'+k+'">'+k+(k===rec.name?' (recommended)':'')+'</option>').join('');sel.value=name;
+ $('frec').textContent='Try '+rec.name+': the pitch is '+rec.why+'.'+(S.gk?'':FMT[S.n].keep?' Playing without goalkeepers.':' No goalkeepers, which is usual for '+S.n+' v '+S.n+'.');
+ placeAll();
+}
+
+/* roof and wheel */
+let angle=0,spin=0,target=null,roofKey=null,ready=false;
+function applyRoof(){
+ const fold=S.type==='fold';
+ if(G.fab){
+  const {m,ribs,M}=G.fab,x0=-G.HX-G.PL,width=fold?G.PL+(G.cloth-G.PL)*(1-S.open):2*G.HX,zs=[-G.CZ,0,G.CZ];
+  const seg=G.cloth/G.N,d=width/G.N,h=fold?Math.sqrt(Math.max(0,(seg/2)**2-(d/2)**2)):0;
+  const p=m.geometry.attributes.position,r=ribs.geometry.attributes.position;
+  for(let i=0;i<M;i++){const x=x0+width*i/(M-1),up=fold&&i%2?h:0;
+   zs.forEach((z,j)=>p.setXYZ(i*3+j,x,(j===1?S.H+G.rise:S.H)+0.28+up,z));
+   if(!fold||i%2===0){const k=(fold?i/2:i)*4,y=S.H+0.28;r.setXYZ(k,x,y,zs[0]);r.setXYZ(k+1,x,y+G.rise,0);r.setXYZ(k+2,x,y+G.rise,0);r.setXYZ(k+3,x,y,zs[2])}}
+  p.needsUpdate=r.needsUpdate=true;m.geometry.computeVertexNormals();
+  G.lead=x0+width;
+ }
+ const pc=Math.round(S.open*100);
+ $('roofstate').textContent=pc>=99?'Roof open':pc<=1?'Roof closed':pc+'% open';
+ $('wheel').setAttribute('aria-valuenow',pc);
+ $('wheelbox').hidden=!fold;document.body.classList.toggle('has-wheel',fold);
+ $('roofnote').textContent=fold?'One sheet of fabric, '+Math.round(G.cloth)+' m long, hangs on runners along fixed rails. Opening gathers it into folds '+(G.cloth/G.N/2).toFixed(1)+' m tall under a small hood past the goal. Spin the red wheel at the bottom right to open or close it.':S.type==='fixed'?'The cheapest way to stay dry and shaded. The sides stay open netting for air. It never opens.':'Lights and nets only. No shelter from rain or sun.';
+ const k=fold&&S.open>0.02;if(k!==roofKey){roofKey=k;if(ready)stats()}
+ wake();
+}
+const wc=$('wheel'),wx=wc.getContext('2d');
+function drawWheel(){
+ const fg=getComputedStyle(document.body).color;
+ wx.clearRect(0,0,256,256);wx.save();wx.translate(128,128);wx.rotate(angle);
+ wx.strokeStyle=fg;wx.lineWidth=16;wx.beginPath();wx.arc(0,0,104,0,7);wx.stroke();
+ wx.lineWidth=9;for(let i=0;i<6;i++){wx.rotate(Math.PI/3);wx.beginPath();wx.moveTo(0,0);wx.lineTo(104,0);wx.stroke()}
+ wx.fillStyle='#e0402f';wx.beginPath();wx.arc(104,0,19,0,7);wx.fill();
+ wx.fillStyle=fg;wx.beginPath();wx.arc(0,0,22,0,7);wx.fill();wx.restore();
+ if(G.wheel3)G.wheel3.rotation.z=-angle;
+}
+/* three quarters of a turn moves the roof fully; a flick keeps it spinning */
+function turn(d){if(S.type!=='fold')return;angle+=d;const o=clamp(S.open+d/(Math.PI*1.5),0,1);if(o===0||o===1)spin=0;if(o!==S.open){S.open=o;applyRoof();save()}drawWheel();wake()}
+let wd=null;const wang=e=>{const r=wc.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)};
+wc.onpointerdown=e=>{wc.setPointerCapture(e.pointerId);wd={a:wang(e),t:performance.now()};spin=0;target=null};
+wc.onpointermove=e=>{if(!wd)return;const a=wang(e),t=performance.now();let d=a-wd.a;d=Math.atan2(Math.sin(d),Math.cos(d));spin=d/Math.max(8,t-wd.t)*1000;wd={a,t};turn(d)};
+wc.onpointerup=wc.onpointercancel=()=>{if(wd&&performance.now()-wd.t>90)spin=0;wd=null};
+wc.addEventListener('wheel',e=>{e.preventDefault();target=null;turn(-e.deltaY*0.006)},{passive:false});
+wc.onkeydown=e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(d){e.preventDefault();target=null;turn(d*0.45)}};
+$('ropen').onclick=()=>{spin=0;target=1;wake()};$('rclose').onclick=()=>{spin=0;target=0;wake()};
+
+/* weather */
+const rainN=LOW?1800:3500,rainG=new THREE.BufferGeometry(),rainP=new Float32Array(rainN*6),drops=[];
+rainG.setAttribute('position',new THREE.BufferAttribute(rainP,3));
+const rain=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xbfd8ee,transparent:true,opacity:0.6}));rain.frustumCulled=false;scene.add(rain);
+for(let i=0;i<rainN;i++)drops.push({x:Math.random()*2-1,z:Math.random()*2-1,y:Math.random()*30});
+function applyWeather(){
+ const w=S.weather,night=w==='night',wet=w==='rain';
+ scene.background=new THREE.Color(night?0x070b16:wet?0x78848e:w==='hot'?0xf2d7a4:0xa9d2f0);
+ sun.intensity=night?0:wet?0.25:w==='hot'?1.15:0.8;sun.color.set(w==='hot'?0xffd89a:0xfff4e0);
+ hemi.intensity=night?(S.lamps?0.34:0.1):wet?0.55:0.65;rain.visible=wet;
+ floods.forEach(p=>p.intensity=S.lamps?(night?1.15:0.15):0);
+ lampFace.color.set(S.lamps?0xfffbe8:0x8d969c);
+ wake();
+}
+function stepRain(dt){
+ if(S.drain&&G.pipes.length)stepWater(dt);else water.visible=false;
+ if(!rain.visible)return;const top=S.H+G.rise+12;
+ drops.forEach((d,i)=>{d.y-=22*dt;const x=d.x*(G.HX+16),z=d.z*(G.HZ+14);
+  const covered=S.type!=='open'&&Math.abs(z)<G.CZ+0.3&&x>=-G.HX-G.PL&&x<=G.lead;
+  if(d.y<0||(covered&&d.y<roofY(z)+0.3)){d.y=top-Math.random()*4;d.x=Math.random()*2-1;d.z=Math.random()*2-1}
+  const hide=covered&&d.y<S.H+G.rise+1;
+  rainP.set([x,d.y,z,x,hide?d.y:d.y+0.6,z],i*6)});
+ rainG.attributes.position.needsUpdate=true;
+}
+function stepWater(dt){
+ flow=(flow+dt*0.35)%1;water.visible=true;const a=water.geometry.attributes.position;let k=0;
+ G.pipes.forEach(pts=>{for(let i=1;i<pts.length;i++){const n=Math.ceil(pts[i-1].distanceTo(pts[i])/2.5);
+  for(let j=0;j<n&&k<900;j++){const t=(j+flow)/n,q=pts[i-1],r=pts[i];a.setXYZ(k++,q.x+(r.x-q.x)*t,q.y+(r.y-q.y)*t+0.2,q.z+(r.z-q.z)*t)}}});
+ water.geometry.setDrawRange(0,k);a.needsUpdate=true;
+}
+
+/* ball tests */
+const ball=new THREE.Mesh(new THREE.SphereGeometry(0.11,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));ball.visible=false;scene.add(ball);
+const halo=new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8),new THREE.MeshBasicMaterial({color:0xff7a00,transparent:true,opacity:0.35}));ball.add(halo);
+let shot=null;
+function shoot(kind){
+ closeMenus();
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const to=kind==='L'?pick(lampPos).clone():kind==='C'?pick(camPos).clone():V(S.L/2+1,1.2,(Math.random()-.5)*2);
+ const from=V(kind==='G'?S.L*0.2:clamp(to.x*0.4,-S.L/3,S.L/3),0.11,kind==='G'?S.W*0.15:0);
+ const T=Math.max(0.55,from.distanceTo(to)/24);
+ const v=to.clone().sub(from).divideScalar(T);v.y+=4.9*T;
+ ball.position.copy(from);ball.visible=true;shot={v,to,kind,hit:false,age:0};
+ goTo({t:from.clone().lerp(to,0.5),r:Math.max(14,from.distanceTo(to)*1.7),ph:1.3,th:Math.atan2(to.x-from.x,to.z-from.z)+1.5},0.5);
+}
+function say(m){if(!shot.hit){shot.hit=true;toast(m)}}
+function stepBall(dt){
+ if(!shot)return;shot.age+=dt;const p=ball.position,v=shot.v;
+ for(let i=0;i<4;i++){const h=dt/4;v.y-=9.8*h;p.addScaledVector(v,h);
+  if(p.y<0.11){p.y=0.11;v.y=Math.abs(v.y)*0.6;v.x*=0.9;v.z*=0.9}
+  if(S.cnet&&p.y>G.netY&&v.y>0){p.y=G.netY;v.y*=-0.15;v.x*=0.4;v.z*=0.4;say('The top net kept the ball in.')}
+  if(Math.abs(p.z)>G.HZ-0.15){p.z=Math.sign(p.z)*(G.HZ-0.15);v.z*=-0.3;v.x*=0.7;say(shot.kind==='L'?'The side net stopped the ball. The lamp is behind it, out of reach.':shot.kind==='C'?'The side net stopped the ball before it reached the camera.':'The side net or board stopped the ball.')}
+  if(Math.abs(p.x)>G.HX-0.15){p.x=Math.sign(p.x)*(G.HX-0.15);v.x*=-0.3;v.z*=0.7;say('The end net or board stopped the ball inside the cage.')}
+  if(S.type!=='open'&&p.y>roofY(p.z)&&v.y>0){v.y*=-0.3}
+ }
+ if(shot.age>6){shot=null;ball.visible=false}
+}
+
+/* camera: orbit, views and smooth moves between them */
+const orbit={t:V(0,2,0),r:70,th:0.6,ph:0.95},TAN=Math.tan(Math.PI/8);
+let tw=null,curView='Overview';
+function fit(){const a=cam.aspect||1.4;return(Math.max(S.L,S.W*1.4)+2*S.R)*Math.max(1.1,1.6/a)}
+function planView(){const a=cam.aspect||1.4,rot=a<1,X=S.L+2*S.R+(S.type==='fold'?S.L*0.13+3:0)+6,Z=S.W+2*S.R+16,sx=rot?Z:X,sy=rot?X:Z;return{r:Math.max(sx/(2*TAN*a),sy/(2*TAN))*1.08,th:rot?Math.PI/2:0,ph:0.02,t:V(0,0,0)}}
+const VIEWS={
+ 'Overview':()=>({r:fit(),th:0.6,ph:0.95,t:V(0,2,0)}),
+ 'Top plan':planView,
+ 'Sideline':()=>({r:fit()*1.12,th:0,ph:1.4,t:V(-S.L*0.04,Math.min(5,S.H*0.6),0)}),
+ 'Behind goal':()=>({r:S.L*0.5+S.R-0.8,th:-Math.PI/2,ph:1.37,t:V(0,1,0)}),
+ 'Player eye':()=>({r:6,th:-Math.PI/2,ph:1.54,t:V((selected?selected.position.x:-S.L*0.2)+6,1.4,selected?selected.position.z:0)}),
+ 'CCTV corner':()=>{const c=camPos[0].clone().multiplyScalar(0.96),t=V(S.L*0.1,0,S.W*0.05),d=c.clone().sub(t),r=d.length();return{t,r,th:Math.atan2(d.x,d.z),ph:Math.acos(d.y/r)}},
+ 'Under roof':()=>({r:Math.max(6,S.L*0.3),th:0.7,ph:1.66,t:V(0,S.H-2.2,0)}),
+ 'Facilities':()=>({r:Math.max(22,S.L*0.7),th:0.15,ph:0.62,t:V(0,0,-(S.W/2+S.R+4))})
+};
+function goTo(v,dur){if(!dur||REDUCE){tw=null;orbit.t.copy(v.t);orbit.r=v.r;orbit.th=v.th;orbit.ph=v.ph}else tw={a:{t:orbit.t.clone(),r:orbit.r,th:orbit.th,ph:orbit.ph},b:v,k:0,d:dur};wake()}
+function setView(n,instant){
+ hideRoof=n==='Facilities';
+ if(n==='Facilities'&&!S.rooms){S.rooms=true;rebuild(false)}
+ curView=n;$('viewName').textContent=n;
+ [...vmenu.children].forEach(b=>b.setAttribute('aria-current',b.textContent===n));
+ goTo(VIEWS[n](),instant?0:0.8);
+}
+function stepTween(dt){
+ if(!tw)return;tw.k=Math.min(1,tw.k+dt/tw.d);const k=tw.k,e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,a=tw.a,b=tw.b;
+ orbit.t.lerpVectors(a.t,b.t,e);orbit.r=a.r*Math.pow(b.r/a.r,e);
+ let dth=b.th-a.th;dth=Math.atan2(Math.sin(dth),Math.cos(dth));orbit.th=a.th+dth*e;orbit.ph=a.ph+(b.ph-a.ph)*e;
+ if(k>=1)tw=null;
+}
+function placeCam(){const s=Math.sin(orbit.ph);cam.position.set(orbit.t.x+orbit.r*s*Math.sin(orbit.th),Math.max(0.3,orbit.t.y+orbit.r*Math.cos(orbit.ph)),orbit.t.z+orbit.r*s*Math.cos(orbit.th));cam.lookAt(orbit.t)}
+
+/* when the menu is open, slide the picture into the part of the screen it leaves free */
+const panel=$('panel'),vmenu=$('viewMenu');
+let shift={x:0,y:0},shiftGoal={x:0,y:0};
+function updateShift(){
+ if(!panel.classList.contains('open'))shiftGoal={x:0,y:0};
+ else{const r=panel.getBoundingClientRect(),cw=canvas.clientWidth,ch=canvas.clientHeight;shiftGoal=r.width>cw*0.6?{x:0,y:Math.min(r.bottom,ch*0.7)/2}:{x:Math.min(r.right,cw*0.5)/2,y:0}}
+ wake();
+}
+function stepShift(dt){const sx=shiftGoal.x-shift.x,sy=shiftGoal.y-shift.y;if(Math.abs(sx)+Math.abs(sy)<0.5){shift.x=shiftGoal.x;shift.y=shiftGoal.y;return false}const k=REDUCE?1:1-Math.pow(0.0002,dt);shift.x+=sx*k;shift.y+=sy*k;return true}
+function applyOffset(){const w=canvas.clientWidth,h=canvas.clientHeight;if(Math.abs(shift.x)>0.5||Math.abs(shift.y)>0.5)cam.setViewOffset(w,h,-shift.x,-shift.y,w,h);else if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
+
+/* pointer controls on the 3D view */
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(V(0,1,0),0),ptr=new Map();let drag=null,pinch=0;
+function aim(e){const r=canvas.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam)}
+const groundHit=()=>ray.ray.intersectPlane(plane,V(0,0,0));
+function pickPlayer(){let best=null,bd=1e9;list.forEach(p=>{const c=V(p.position.x,0.9,p.position.z),d=ray.ray.distanceToPoint(c),far=c.distanceTo(cam.position);if(d<Math.max(COARSE?1:0.8,far*(COARSE?0.025:0.012))&&far<bd){bd=far;best=p}});return best}
+function pan(dx,dy){const k=orbit.r/canvas.clientHeight*0.85,c=Math.cos(orbit.th),s=Math.sin(orbit.th);orbit.t.x+=-dx*c*k-dy*s*k;orbit.t.z+=dx*s*k-dy*c*k}
+const zoom=f=>{orbit.r=clamp(orbit.r*f,4,500)};
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});tw=null;
+ if(ptr.size>1){drag=null;pinch=0;return}
+ aim(e);const p=e.button===0&&!adding?pickPlayer():null;
+ if(p)select(p);drag={p,x:e.clientX,y:e.clientY,moved:0,pan:e.button===2||e.shiftKey}};
+canvas.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;
+ if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)zoom(pinch/d);pinch=d;pan(dx/2,dy/2);return}
+ if(!drag)return;drag.moved+=Math.abs(dx)+Math.abs(dy);
+ if(drag.p){aim(e);const h=groundHit();if(h){const u=drag.p.userData;u.fx=clamp(h.x,-G.HX+0.4,G.HX-0.4)/S.L;u.fz=clamp(h.z,-G.HZ+0.4,G.HZ-0.4)/S.W;placeAll()}}
+ else if(drag.pan)pan(dx,dy);
+ else{orbit.th-=dx*0.008;orbit.ph=clamp(orbit.ph-dy*0.006,0.02,1.7)}};
+canvas.onpointerup=e=>{ptr.delete(e.pointerId);pinch=0;
+ if(drag&&drag.moved<6&&!drag.p){aim(e);const h=groundHit();
+  if(adding&&h&&Math.abs(h.x)<G.HX&&Math.abs(h.z)<G.HZ){select(addPlayer(h.x/S.L,h.z/S.W,h.x>0?1:0,false));setAdding(false);stats()}
+  else if(adding)toast('Tap inside the cage to place the player.');
+  else{select(null);closeMenus()}}
+ if(drag&&drag.p)stats();drag=null};
+canvas.onpointercancel=e=>{ptr.delete(e.pointerId);drag=null};
+canvas.addEventListener('wheel',e=>{e.preventDefault();tw=null;zoom(Math.exp(e.deltaY*0.001))},{passive:false});
+function setAdding(v){adding=v;$('add').setAttribute('aria-pressed',v);$('add').textContent=v?'Now tap the pitch':'Add a player'}
+
+/* summary */
+function suggestN(){const a=S.L*S.W;return a<330?3:a<500?4:a<1400?5:a<2700?7:a<4800?9:11}
+function stats(){
+ const F=FMT[S.n],area=S.L*S.W,ratio=area/(F.l*F.w);
+ const v=ratio<0.6?'Very tight':ratio<0.85?'Tight':ratio<=1.25?'Comfortable':ratio<=1.6?'Roomy':'Very spread out',bad=ratio<0.85||ratio>1.6;
+ $('verdict').textContent=v+' for '+S.n+' v '+S.n;$('verdict').style.color=bad?'var(--warn)':'var(--accent)';
+ $('chipT').innerHTML=nice(S.L)+'×'+nice(S.W)+' m · '+S.n+'v'+S.n+'<span class="vt"> · '+v+'</span>';
+ $('chip').classList.toggle('warn',bad);
+ $('why').textContent=Math.round(area/(2*S.n))+' m² of pitch per player. A typical '+F.l+' × '+F.w+' m pitch gives '+Math.round(F.l*F.w/(2*S.n))+' m².';
+ let gap=0;list.forEach(a=>{let m=1e9;list.forEach(b=>{if(a!==b)m=Math.min(m,a.position.distanceTo(b.position))});if(m<1e9)gap+=m});
+ const roofed=S.type!=='open',HX=S.L/2+S.R,HZ=S.W/2+S.R,rise=Math.max(1,HZ*2*0.11),ls=lampSpec(),fmt=n=>Math.round(n).toLocaleString('en');
+ const PL=S.type==='fold'?Math.max(3,2*HX*0.13):0,span=HZ*2+1.8;
+ const rows=[['Land needed, about',fmt(HX*2+PL+7)+' × '+fmt(HZ*2+10)+' m'],['Turf, with run-off',fmt(4*HX*HZ)+' m²'],['Side and end netting',fmt(4*(HX+HZ)*S.H)+' m²']];
+ if(roofed)rows.push(['Roof area',fmt((HX*2+PL)*span)+' m²'],['Roof clear span',fmt(span)+' m'],['Ridge height',(S.H+rise).toFixed(1)+' m']);
+ rows.push(['Height under the top net',(S.H-0.15).toFixed(1)+' m'],['LED floodlights, about '+ls.w+' W',ls.n+' for about 200 lux'],['Lighting power',(ls.n*ls.w/1000).toFixed(1)+' kW'],['Player height','1.70 m']);
+ if(list.length>1)rows.push(['Average gap to nearest player',(gap/list.length).toFixed(1)+' m']);
+ $('stats').innerHTML=rows.map(x=>'<dt>'+x[0]+'</dt><dd>'+x[1]+'</dd>').join('');
+ costs();
+ const w=[],minH=S.n<=5?5:6;
+ if(area<150)w.push('At this size even 3 v 3 is cramped. It suits 1 v 1 or 2 v 2 practice, or a skills cage.');
+ if(S.W>=S.L)w.push('Football pitches should be longer than they are wide.');
+ if(S.R<2)w.push('Run-off under 2 m is below the guide minimum for stopping safely before the net.');
+ if(S.H<minH)w.push('Under '+minH+' m, lofted balls will hit the top net often.');
+ if(span>30&&roofed)w.push('A '+Math.round(span)+' m clear span pushes the steel cost up quickly. A narrower pitch is much cheaper to cover.');
+ if(S.type==='fold')w.push('Run the roof fully open or fully closed. Half folded, it can collect rain. In strong wind or a typhoon warning, park it and tie it down.');
+ if(S.weather==='rain'&&S.type==='fold'&&S.open>0.02)w.push('It is raining and the roof is not closed.');
+ if(S.weather==='rain'&&S.type==='open')w.push('It is raining and this pitch has no roof.');
+ if(S.weather==='hot'&&S.type==='fold'&&S.open>0.02)w.push('Close the roof for shade. The netted sides let air through.');
+ if(S.weather==='night'&&!S.lamps)w.push('It is dark. Turn the floodlights on.');
+ $('warns').innerHTML=w.map(t=>'<div class="warn">'+t+'</div>').join('');
+}
+/* low and high guide prices in pounds, shown in NT$ */
+function estimate(type){
+ const HX=S.L/2+S.R,HZ=S.W/2+S.R,turf=4*HX*HZ,per=4*(HX+HZ),span=HZ*2+1.8,PL=type==='fold'?Math.max(3,2*HX*0.13):0,roof=(HX*2+PL)*span,ls=lampSpec(),small=S.L*S.W<500;
+ const spanK=1+Math.max(0,span-25)*0.035,both=(a,b)=>[a,b],lp=ls.w>300?[500,1100]:[300,650];
+ const items=[['Ground, drainage and 3G turf',both(turf*32,turf*45)],['Fence, boards and nets',both(per*40+turf*4,per*100+turf*8)],['Floodlights and power',both(ls.n*lp[0]+3000,ls.n*lp[1]+8000)],
+  [type==='open'?'Light poles':type==='fixed'?'Fixed roof and frame':'Folding roof and frame',type==='open'?(small?both(4000,9000):both(8000,16000)):type==='fixed'?both(roof*52*spanK,roof*78*spanK):both(roof*90*spanK,roof*140*spanK)],
+  ['Changing rooms and toilets',small?both(15000,30000):both(25000,50000)]];
+ const sum=i=>items.reduce((a,x)=>a+x[1][i],0);
+ items.push(['Design, permits and spare (15%)',both(sum(0)*0.15,sum(1)*0.15)]);
+ return{items,total:both(sum(0)*1.15,sum(1)*1.15)};
+}
+function costs(){
+ const k=42.3*S.F/1e6,f=r=>(r[0]*k).toFixed(1)+' – '+(r[1]*k).toFixed(1)+' M',e=estimate(S.type);
+ const names={fixed:'fixed roof',fold:'folding roof',open:'open air'};
+ $('cost').innerHTML=e.items.map(x=>'<dt>'+x[0]+'</dt><dd>'+f(x[1])+'</dd>').join('')+'<dt><b>Total, NT$</b></dt><dd><b>'+f(e.total)+'</b></dd>'+
+  Object.keys(names).filter(t=>t!==S.type).map(t=>'<dt>Same pitch, '+names[t]+'</dt><dd>'+f(estimate(t).total)+'</dd>').join('');
+ $('F').value=S.F;$('Fv').textContent=Math.round(S.F*100)+'%';
+}
+
+/* menu, tabs and camera views */
+function openPanel(tab){closeViews();if(tab)showTab(tab);panel.classList.add('open');$('menuBtn').setAttribute('aria-expanded','true');updateShift()}
+function closePanel(){if(!panel.classList.contains('open'))return;panel.classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false');updateShift()}
+function openViews(){closePanel();vmenu.classList.add('open');$('viewBtn').setAttribute('aria-expanded','true')}
+function closeViews(){vmenu.classList.remove('open');$('viewBtn').setAttribute('aria-expanded','false')}
+function closeMenus(){closePanel();closeViews()}
+function showTab(p){$('tabs').querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.p===p;b.setAttribute('aria-selected',on);$('p-'+b.dataset.p).hidden=!on});try{localStorage.setItem(KEY+'-tab',p)}catch(e){}if(panel.classList.contains('open'))updateShift()}
+$('tabs').querySelectorAll('[role=tab]').forEach(b=>{b.onclick=()=>showTab(b.dataset.p)});
+$('menuBtn').onclick=()=>panel.classList.contains('open')?closePanel():openPanel();
+$('chip').onclick=()=>panel.classList.contains('open')?closePanel():openPanel('pitch');
+$('closeP').onclick=closePanel;
+$('viewBtn').onclick=()=>vmenu.classList.contains('open')?closeViews():openViews();
+Object.keys(VIEWS).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{closeViews();setView(n)};vmenu.appendChild(b)});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus()});
+new ResizeObserver(()=>{if(panel.classList.contains('open'))updateShift()}).observe(panel);
+let tab0='pitch';try{tab0=localStorage.getItem(KEY+'-tab')||'pitch'}catch(e){}
+showTab($('p-'+tab0)?tab0:'pitch');
+
+const de=document.documentElement,fsReq=de.requestFullscreen||de.webkitRequestFullscreen,fsExit=document.exitFullscreen||document.webkitExitFullscreen;
+if(fsReq&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){
+ $('fsBtn').hidden=false;
+ $('fsBtn').onclick=()=>{try{const r=(document.fullscreenElement||document.webkitFullscreenElement)?fsExit.call(document):fsReq.call(de);if(r&&r.catch)r.catch(()=>{})}catch(e){}};
+}
+
+/* inputs */
+let pending=false,needForm=false;
+function rebuild(f){needForm=needForm||f;if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;build();if(needForm){needForm=false;formation()}stats();sync();save()})}
+function sync(){
+ ['L','W','H','R'].forEach(k=>{$(k).value=S[k];if(document.activeElement!==$(k+'n'))$(k+'n').value=S[k]});
+ [...$('presets').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===S.L&&+b.dataset.w===S.W));
+ [...$('formats').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===S.n));
+ [...$('weather').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===S.weather));
+ [...$('types').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===S.type));
+ $('gkRow').hidden=S.n>5;$('gk').checked=S.gk;
+ $('drain').checked=S.drain;$('rooms').checked=S.rooms;
+ $('lamps').checked=S.lamps;$('cnet').checked=S.cnet;$('xray').checked=S.xray;$('ghost').checked=S.ghost;$('teams').value=S.teams;
+ fabric.opacity=S.xray?0.5:0.97;
+}
+function setFormat(n){S.n=n;S.form='';S.gk=FMT[n].keep}
+function setDim(k,v){const e=$(k);v=clamp(v,+e.min,+e.max);if(!isFinite(v)||v===S[k])return;S[k]=v;let f=false;
+ if((k==='L'||k==='W')&&S.autoN&&suggestN()!==S.n){setFormat(suggestN());f=true;select(null)}
+ rebuild(f)}
+['L','W','H','R'].forEach(k=>{$(k).oninput=e=>setDim(k,+e.target.value);$(k+'n').onchange=e=>{setDim(k,parseFloat(e.target.value));e.target.value=S[k]}});
+[[3,20,13,6],[4,25,16,6],[5,30,20,7],[7,55,37,8],[9,73,46,10],[11,100,64,12]].forEach(p=>{const b=document.createElement('button');b.innerHTML='<b>'+p[0]+' v '+p[0]+'</b><span>'+p[1]+' × '+p[2]+' m</span>';b.dataset.l=p[1];b.dataset.w=p[2];
+ b.onclick=()=>{setFormat(p[0]);Object.assign(S,{L:p[1],W:p[2],H:p[3],autoN:true});rebuild(true);requestAnimationFrame(()=>setView('Overview'))};$('presets').appendChild(b)});
+[3,4,5,7,9,11].forEach(n=>{const b=document.createElement('button');b.textContent=n+' v '+n;b.dataset.n=n;b.onclick=()=>{setFormat(n);S.autoN=false;rebuild(true)};$('formats').appendChild(b)});
+[['sunny','Sunny'],['hot','Very hot'],['rain','Rain'],['night','Night']].forEach(w=>{const b=document.createElement('button');b.textContent=w[1];b.dataset.w=w[0];b.onclick=()=>{S.weather=w[0];if(w[0]==='night')S.lamps=true;applyWeather();sync();stats();save()};$('weather').appendChild(b)});
+[['fixed','Fixed'],['fold','Folding'],['open','Open air']].forEach(t=>{const b=document.createElement('button');b.textContent=t[1];b.dataset.t=t[0];b.onclick=()=>{S.type=t[0];S.open=t[0]==='open'?1:0;rebuild(false);if(t[0]==='fold')toast('Spin the red wheel at the bottom right to open or close the roof.')};$('types').appendChild(b)});
+$('F').oninput=e=>{S.F=+e.target.value;costs();save()};
+$('drain').onchange=e=>{S.drain=e.target.checked;rebuild(false);if(S.drain){closeMenus();setView('Overview')}};
+$('rooms').onchange=e=>{S.rooms=e.target.checked;rebuild(false);if(S.rooms){closeMenus();setView('Facilities')}};
+$('gk').onchange=e=>{S.gk=e.target.checked;S.form='';formation();stats();save()};
+$('formation').onchange=e=>{S.form=e.target.value;formation();stats();save()};
+$('teams').onchange=e=>{S.teams=+e.target.value;formation();stats();save()};
+$('add').onclick=()=>{setAdding(!adding);if(adding){closeMenus();toast('Tap the pitch where the new player should stand.')}};
+$('del').onclick=()=>{if(!selected)return;players.remove(selected);list.splice(list.indexOf(selected),1);select(null);stats()};
+$('reset').onclick=()=>{formation();stats()};
+$('lamps').onchange=e=>{S.lamps=e.target.checked;applyWeather();stats();save()};
+$('cnet').onchange=e=>{S.cnet=e.target.checked;G.cnet.visible=S.cnet;stats();save()};
+$('xray').onchange=e=>{S.xray=e.target.checked;sync();rebuild(false)};
+$('ghost').onchange=e=>{S.ghost=e.target.checked;rebuild(false)};
+$('shotL').onclick=()=>shoot('L');$('shotC').onclick=()=>shoot('C');$('shotG').onclick=()=>shoot('G');
+$('resetAll').onclick=()=>{Object.assign(S,DEF);try{localStorage.removeItem(KEY)}catch(e){}select(null);rebuild(true);requestAnimationFrame(()=>setView('Overview'));toast('Back to the starting design: 20 × 13 m, 3 v 3, fixed roof.')};
+$('share').onclick=async()=>{
+ const q=new URLSearchParams();SHARE.forEach(k=>q.set(k,typeof S[k]==='boolean'?(S[k]?'1':'0'):String(S[k])));
+ const url=location.href.split('#')[0]+'#'+q.toString();
+ if(navigator.share){try{await navigator.share({title:'Pitch design',text:nice(S.L)+' × '+nice(S.W)+' m pitch for '+S.n+' v '+S.n,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(url);toast('Link copied. Whoever opens it sees this exact pitch.')}catch(e){window.prompt('Copy this link:',url)}
+};
+
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();updateShift();wake()}
+new ResizeObserver(resize).observe(canvas);
+const mq=matchMedia('(prefers-color-scheme:dark)');if(mq.addEventListener)mq.addEventListener('change',()=>{drawWheel();wake()});else if(mq.addListener)mq.addListener(drawWheel);
+
+resize();build();formation();sync();stats();setView('Overview',true);drawWheel();ready=true;
+toast(COARSE?'Drag to turn the view, pinch to zoom, two fingers to move. Tap Menu to change the pitch size, players and roof.':'Drag to turn, scroll to zoom, right-drag to move. Open Menu to change the pitch size, players and roof.',8000);
+
+let last=performance.now();
+(function loop(now){
+ requestAnimationFrame(loop);
+ const dt=Math.min(0.05,Math.max(0,((now||last)-last)/1000));last=now||last;
+ const spinning=Math.abs(spin)>0.05&&!wd;
+ if(spinning){turn(spin*dt);spin*=Math.pow(0.25,dt)}
+ if(target!==null){const d=target-S.open,m=dt*1.2;if(Math.abs(d)<=m){turn(d*Math.PI*1.5);target=null}else turn(Math.sign(d)*m*Math.PI*1.5)}
+ const moving=tw!==null;stepTween(dt);
+ const shifting=stepShift(dt);
+ if(spinning||target!==null||moving||shifting||rain.visible||shot||(S.drain&&G.pipes.length))awake=Math.max(awake,0.25);
+ if(awake<=0)return;
+ awake-=dt;
+ stepRain(dt);stepBall(dt);applyOffset();placeCam();
+ G.roofG.visible=orbit.ph>0.25&&!S.drain&&!hideRoof;
+ renderer.render(scene,cam);
+})();
+})();
+</script>
+</body>
+</html>
