@@ -23,8 +23,4 @@ A 3D concept model of a small covered football pitch with turf. It helps decide 
 
 This is a concept model for deciding, not a construction drawing. A structural engineer must design the frame, foundations and roof for local wind, including typhoons.
 
-## Publishing with GitHub Pages
 
-1. Put `index.html` in the top folder of a public repository.
-2. On GitHub, open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then pick **main** and **/ (root)**, and save.
-3. After a minute or two, the link to the page appears at the top of that Pages screen.
